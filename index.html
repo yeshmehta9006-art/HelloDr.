@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MelloDr | Health AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap');
+        body { font-family: 'Outfit', sans-serif; background-color: #f1f5f9; }
+        .mello-gradient { background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%); }
+        .chat-box { height: calc(100vh - 160px); overflow-y: auto; scroll-behavior: smooth; }
+        .msg { max-width: 85%; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        .dot { width: 6px; height: 6px; background: #3b82f6; border-radius: 50%; animation: bounce 1.4s infinite; }
+        @keyframes bounce { 0%, 100% { transform: scale(0.5); } 50% { transform: scale(1.2); } }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-white border-b p-4 flex items-center justify-between shadow-sm z-10">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 mello-gradient rounded-xl flex items-center justify-center text-white shadow-md">
+                <i class="fas fa-user-md text-lg"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-xl text-slate-800">MelloDr</h1>
+                <p class="text-[9px] text-green-600 font-bold uppercase tracking-widest flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span> Active Health AI
+                </p>
+            </div>
+        </div>
+    </header>
+
+    <!-- Chat Area -->
+    <main id="chat-container" class="flex-1 chat-box p-4 space-y-4">
+        <div class="flex justify-start msg">
+            <div class="bg-white p-4 rounded-2xl rounded-tl-none border border-slate-200 shadow-sm text-sm text-slate-700 leading-relaxed">
+                Pranam! Main **MelloDr** hoon. Main internet par live ho chuka hoon! Aapko kya takleef hai?
+            </div>
+        </div>
+    </main>
+
+    <!-- Loading Indicator -->
+    <div id="loading" class="px-6 py-2 hidden">
+        <div class="flex items-center gap-2 text-blue-500 font-bold text-[10px]">
+            <div class="flex gap-1">
+                <div class="dot"></div>
+                <div class="dot" style="animation-delay:0.2s"></div>
+                <div class="dot" style="animation-delay:0.4s"></div>
+            </div>
+            ANALYZING...
+        </div>
+    </div>
+
+    <!-- Input Footer -->
+    <footer class="p-4 bg-white border-t z-10">
+        <div class="flex gap-2 max-w-4xl mx-auto">
+            <input type="text" id="user-input" placeholder="Yahan apni problem likhein..." class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+            <button id="send-btn" class="mello-gradient text-white w-12 h-12 rounded-xl flex items-center justify-center shadow-lg active:scale-95 transition-all">
+                <i class="fas fa-paper-plane"></i>
+            </button>
+        </div>
+    </footer>
+
+    <script>
+        // MAINE AAPKI ASLI API KEY YAHAN DAAL DI HAI (Vercel ke liye)
+        const apiKey = "AIzaSyASIvumet-o6KyTIc8L3IbG82YVE0jA8vw"; 
+
+        const container = document.getElementById('chat-container');
+        const input = document.getElementById('user-input');
+        const btn = document.getElementById('send-btn');
+        const loader = document.getElementById('loading');
+
+        function addMsg(text, isUser) {
+            const div = document.createElement('div');
+            div.className = `flex ${isUser ? 'justify-end' : 'justify-start'} msg`;
+            const style = isUser ? 'mello-gradient text-white rounded-tr-none' : 'bg-white text-slate-700 border border-slate-200 rounded-tl-none shadow-sm';
+            
+            // Format text
+            let formattedText = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            formattedText = formattedText.replace(/\n/g, '<br>');
+
+            div.innerHTML = `<div class="${style} p-4 rounded-2xl text-sm leading-relaxed">${formattedText}</div>`;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        async function talkToAI(query) {
+            loader.classList.remove('hidden');
+            container.scrollTop = container.scrollHeight;
+
+            // Vercel par chalne ke liye stable gemini-1.5-flash model
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{ parts: [{ text: "You are MelloDr, a helpful medical AI assistant. Answer in Hindi (Latin script) using simple bullet points. Keep it short. Query: " + query }] }]
+            };
+
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                const data = await response.json();
+                
+                if (data.error) throw new Error(data.error.message);
+                
+                loader.classList.add('hidden');
+                const result = data.candidates[0].content.parts[0].text;
+                addMsg(result, false);
+            } catch (err) {
+                loader.classList.add('hidden');
+                addMsg("⚠️ Error: Check internet connection or API Key restrictions.", false);
+                console.error(err);
+            }
+        }
+
+        function handle() {
+            const val = input.value.trim();
+            if (val) {
+                addMsg(val, true);
+                input.value = '';
+                talkToAI(val);
+            }
+        }
+
+        btn.onclick = handle;
+        input.onkeypress = (e) => { if(e.key === 'Enter') handle(); };
+    </script>
+</body>
+</html>
+
+
